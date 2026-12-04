@@ -65,7 +65,8 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
  fails to start with `SRCFG02001: Failed to Inject @ConfigProperty for key KAFKA_ADDRESS` unless `kafka` has a
  non-empty `address`).  You can get the DB2 values from inspecting your DB2 secrets.  The `db2`, `mq` and `watson` secrets
  hold passwords, so create them from an env file (one `key=value` per line, keys as listed in each comment) rather than
- `--from-literal`, which puts the password in your shell history and the process list.
+ `--from-literal`, which puts the password in your shell history and the process list.  Keep the env files private (`chmod 600`) and
+ delete them once the secrets exist.
   ```bash
   kubectl create namespace stock-trader
 
@@ -143,7 +144,8 @@ values file names it `portfolio-service`, so get the HTTPS (9443) node port with
 private key is in this repository, so clients can't verify the service until it serves a certificate issued for your
 hosts.  Every endpoint needs an `Authorization: Bearer <JWT>` header with a token signed by the
 `jwtSigner` key in the Liberty truststore (`defaultTrustStore`) and matching the `jwt` secret's issuer and audience; otherwise *Portfolio*
-answers `401`.  `web.xml` allows reads for `StockViewer` or `StockTrader` and writes for `StockTrader` only, but
+answers `401`.  *Portfolio* only checks tokens and has no endpoint that issues them, so get one from the Stock Trader
+service that signs with that key.  `web.xml` allows reads for `StockViewer` or `StockTrader` and writes for `StockTrader` only, but
 `server.xml` grants `StockTrader` to every authenticated user, so any valid token can write:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
