@@ -124,9 +124,9 @@ helm install <RELEASE_NAME> ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> --
 `image.repository` in *manifests/portfolio-values.yaml* points to the Docker Hub image (`ibmstocktrader/portfolio`), so
 the `--set image.repository=...` override is what makes the release run the image you just pushed.  The chart renders
 an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no matches for kind "Ingress" in version
-"extensions/v1beta1"`), so `--set ingress.enabled=false` is needed there.  On an older ICP cluster that still serves
-that API, drop `--set ingress.enabled=false` to keep the `/portfolio` Ingress route.  Either way the service is also
-exposed as a `NodePort`.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
+"extensions/v1beta1"`), so `--set ingress.enabled=false` is needed there.  Older ICP clusters accept it, but its
+`rewrite-target: /` annotation sends `/portfolio` requests to `/`, outside the app's `/portfolio` context root, so the
+Ingress route doesn't reach *Portfolio* either way.  Use the `NodePort` service instead.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
 values file names it `portfolio-service`, so get the port with:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
