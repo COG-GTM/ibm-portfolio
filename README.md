@@ -87,13 +87,18 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
 
   The DB2 database also needs the *Portfolio* tables and the stored procedures for loyalty levels and commissions.
   Load them in this order from a DB2 command line where the database is cataloged, for example as `db2inst1` inside
-  the DB2 pod (`kubectl exec -it <DB2_POD> -- su - db2inst1`) after copying both files there:
+  the DB2 pod (`kubectl exec -it <DB2_POD> -n <DB2_NAMESPACE> -- su - db2inst1`) after copying both files there.  Connect
+  as the `id` from the `db2` secret so the objects land in the schema *Portfolio* uses:
   ```bash
-  db2 connect to <TRADER_DB_NAME>
+  db2 connect to <TRADER_DB_NAME> user <DB2_USERNAME> using <DB2_PASSWORD>
   db2 -tf createTables.ddl
   db2 -td@ -f stored-procs.ddl
   ```
   
+  *Portfolio* gets prices from the *stock-quote* microservice at `http://stock-quote-service:9080/stock-quote` (set in
+  *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too, or positions
+  show no price and commissions are computed on a zero trade value.
+
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
   (https://www.ibm.com/support/knowledgecenter/en/SSBS6K_2.1.0/manage_images/configuring_docker_cli.html).  Don't 
   forget to restart Docker after adding your cert.  On macOS you can restart Docker by running:
@@ -128,7 +133,8 @@ an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no mat
 "extensions/v1beta1"`), so `--set ingress.enabled=false` is needed there.  Older ICP clusters accept it, but its
 `rewrite-target: /` annotation sends `/portfolio` requests to `/`, outside the app's `/portfolio` context root, so the
 Ingress route doesn't reach *Portfolio* either way.  Use the `NodePort` service instead.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
-values file names it `portfolio-service`, so get the port with:
+values file names it `portfolio-service`, so get the HTTPS (9443) node port with the command below and call
+`https://<NODE_IP>:<NODE_PORT>/portfolio`:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
 ```
