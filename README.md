@@ -79,6 +79,10 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   ```
  
  ### Build and Deploy to ICP
+Building requires a Java 17 JDK, Maven 3.9 or later (tested with 3.9.9; the Maven 3.8.7 package from Ubuntu 24.04's
+`apt` fails during `mvn package` with `NoClassDefFoundError: org/eclipse/aether/repository/RepositoryUriUtils`) and
+Docker. Deploying with the commands below requires Helm 3.
+
 To build `portfolio` clone this repo and run:
 ```bash
 mvn package
@@ -90,7 +94,7 @@ docker push <ICP_CLUSTER>.icp:8500/stock-trader/portfolio:latest
 Use the *Open Liberty* helm chart to deploy the *Portfolio* microservice to ICP:
 ```bash
 helm repo add ibm-charts https://raw.githubusercontent.com/IBM/charts/master/repo/stable/
-helm install ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> -n <RELEASE_NAME> --tls
+helm install <RELEASE_NAME> ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> --namespace stock-trader
 ```
 
 In practice this means you'll run something like:
@@ -100,7 +104,7 @@ docker tag portfolio:latest mycluster.icp:8500/stock-trader/portfolio:latest
 docker push mycluster.icp:8500/stock-trader/portfolio:latest
 
 helm repo add ibm-charts https://raw.githubusercontent.com/IBM/charts/master/repo/stable/
-helm install ibm-charts/ibm-websphere-liberty -f manifests/portfolio-values.yaml -n portfolio --namespace stock-trader --tls
+helm install portfolio ibm-charts/ibm-websphere-liberty -f manifests/portfolio-values.yaml --namespace stock-trader
 ```
 
 Note that nowadays, we tend to use the operator, in the sibling *stocktrader-operator* repository, to deploy
