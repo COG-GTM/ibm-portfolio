@@ -63,7 +63,10 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
  This project requires five secrets in the `stock-trader` namespace: `jwt`, `db2`, `mq`, `watson` and `kafka`
  (*manifests/portfolio-values.yaml* reads them; the pod can't start without the first four, and the *Portfolio* app
  fails to start with `SRCFG02001: Failed to Inject @ConfigProperty for key KAFKA_ADDRESS` unless `kafka` has a
- non-empty `address`).  You can get the DB2 values from inspecting your DB2 secrets.
+ non-empty `address`).  You can get the DB2 values from inspecting your DB2 secrets.  Wrap any value containing shell
+ characters (`&`, `$`, `!`, spaces) in single quotes, e.g. `--from-literal='pwd=<MQ_PASSWORD>'`.  For real credentials,
+ prefer `--from-env-file=<FILE>` (one `key=value` per line) over `--from-literal`, so passwords don't show up in your
+ shell history or in the process list.
   ```bash
   kubectl create namespace stock-trader
 
@@ -79,7 +82,15 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   # watson needs url and pwd; id is optional
   kubectl create secret generic watson -n stock-trader --from-literal=url=<WATSON_URL> --from-literal=pwd=<WATSON_PASSWORD>
 
-  kubectl create secret generic kafka -n stock-trader --from-literal=address=<KAFKA_BOOTSTRAP_ADDRESS> --from-literal=topic=<KAFKA_TOPIC>
+  kubectl create secret generic kafka -n stock-trader --from-literal=address=<KAFKA_BOOTSTRAP_ADDRESS>
+  ```
+
+  The DB2 database also needs the *Portfolio* tables and the stored procedures for loyalty levels and commissions.
+  Load them as the database user, in this order:
+  ```bash
+  db2 connect to <TRADER_DB_NAME>
+  db2 -tf createTables.ddl
+  db2 -td@ -f stored-procs.ddl
   ```
   
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
@@ -113,7 +124,13 @@ helm install <RELEASE_NAME> ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> --
 `image.repository` in *manifests/portfolio-values.yaml* points to the Docker Hub image (`ibmstocktrader/portfolio`), so
 the `--set image.repository=...` override is what makes the release run the image you just pushed.  The chart renders
 an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no matches for kind "Ingress" in version
-"extensions/v1beta1"`), so `--set ingress.enabled=false` is needed there; the service is still exposed as a `NodePort`.
+"extensions/v1beta1"`), so `--set ingress.enabled=false` is needed there.  On an older ICP cluster that still serves
+that API, drop `--set ingress.enabled=false` to keep the `/portfolio` Ingress route.  Either way the service is also
+exposed as a `NodePort`.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
+values file names it `portfolio-service`, so get the port with:
+```bash
+kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
+```
 
 In practice this means you'll run something like:
 ```bash
