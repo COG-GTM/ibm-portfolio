@@ -60,14 +60,26 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
 *manifests/portfolio-values.yaml* for details.
 
 ### Prerequisites for ICP Deployment
- This project requires two secrets: `jwt` and `db2`.  You can get the DB2 values from inspecting your DB2 secrets.
+ This project requires five secrets in the `stock-trader` namespace: `jwt`, `db2`, `mq`, `watson` and `kafka`
+ (*manifests/portfolio-values.yaml* reads them; the pod can't start without the first four, and the *Portfolio* app
+ fails to start with `SRCFG02001: Failed to Inject @ConfigProperty for key KAFKA_ADDRESS` unless `kafka` has a
+ non-empty `address`).  You can get the DB2 values from inspecting your DB2 secrets.
   ```bash
+  kubectl create namespace stock-trader
+
   kubectl create secret generic jwt -n stock-trader --from-literal=audience=stock-trader --from-literal=issuer=http://stock-trader.ibm.com
   
-  kubectl create secret generic db2 --from-literal=id=<DB2_USERNAME> --from-literal=pwd=<DB2_PASSWORD> --from-literal=host=<DB2_SVC_NAME> --from-literal=port=50000 --from-literal=db=<TRADER_DB_NAME>
+  kubectl create secret generic db2 -n stock-trader --from-literal=id=<DB2_USERNAME> --from-literal=pwd=<DB2_PASSWORD> --from-literal=host=<DB2_SVC_NAME> --from-literal=port=50000 --from-literal=db=<TRADER_DB_NAME>
   
   # Example db2:
-  kubectl create secret generic db2 --from-literal=id=db2inst1 --from-literal=pwd=db2inst1 --from-literal=host=trader-ibm-db2oltp-dev --from-literal=port=50000 --from-literal=db=trader
+  kubectl create secret generic db2 -n stock-trader --from-literal=id=db2inst1 --from-literal=pwd=db2inst1 --from-literal=host=trader-ibm-db2oltp-dev --from-literal=port=50000 --from-literal=db=trader
+
+  kubectl create secret generic mq -n stock-trader --from-literal=id=<MQ_USERNAME> --from-literal=pwd=<MQ_PASSWORD> --from-literal=host=<MQ_HOST> --from-literal=port=<MQ_PORT> --from-literal=channel=<MQ_CHANNEL> --from-literal=queue-manager=<MQ_QUEUE_MANAGER> --from-literal=queue=<MQ_QUEUE>
+
+  # watson needs url and pwd; id is optional
+  kubectl create secret generic watson -n stock-trader --from-literal=url=<WATSON_URL> --from-literal=pwd=<WATSON_PASSWORD>
+
+  kubectl create secret generic kafka -n stock-trader --from-literal=address=<KAFKA_BOOTSTRAP_ADDRESS> --from-literal=topic=<KAFKA_TOPIC>
   ```
   
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
