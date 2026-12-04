@@ -88,16 +88,19 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   The DB2 database also needs the *Portfolio* tables and the stored procedures for loyalty levels and commissions.
   Load them in this order from a DB2 command line where the database is cataloged, for example as `db2inst1` inside
   the DB2 pod (`kubectl exec -it <DB2_POD> -n <DB2_NAMESPACE> -- su - db2inst1`) after copying both files there.  Connect
-  as the `id` from the `db2` secret so the objects land in the schema *Portfolio* uses:
+  as the `id` from the `db2` secret so the objects land in the schema *Portfolio* uses.  That account needs authority to
+  create tables and procedures (`db2inst1` in the example has it).  Leaving off `using <PASSWORD>` makes `db2` prompt for
+  the password, which keeps it out of your shell history:
   ```bash
-  db2 connect to <TRADER_DB_NAME> user <DB2_USERNAME> using <DB2_PASSWORD>
+  db2 connect to <TRADER_DB_NAME> user <DB2_USERNAME>
   db2 -tf createTables.ddl
   db2 -td@ -f stored-procs.ddl
   ```
   
   *Portfolio* gets prices from the *stock-quote* microservice at `http://stock-quote-service:9080/stock-quote` (set in
-  *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too, or positions
-  show no price and commissions are computed on a zero trade value.
+  *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too.  Without it,
+  positions fall back to their last stored price, positions that were never priced show no price, and new trades get
+  commissions computed on a zero trade value.
 
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
   (https://www.ibm.com/support/knowledgecenter/en/SSBS6K_2.1.0/manage_images/configuring_docker_cli.html).  Don't 
@@ -134,7 +137,9 @@ an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no mat
 `rewrite-target: /` annotation sends `/portfolio` requests to `/`, outside the app's `/portfolio` context root, so the
 Ingress route doesn't reach *Portfolio* either way.  Use the `NodePort` service instead.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
 values file names it `portfolio-service`, so get the HTTPS (9443) node port with the command below and call
-`https://<NODE_IP>:<NODE_PORT>/portfolio`:
+`https://<NODE_IP>:<NODE_PORT>/portfolio`.  The bundled certificate is self-signed and doesn't name the node IP, so
+clients must trust it (or use `curl -k` for a quick test).  Every endpoint needs an `Authorization: Bearer <JWT>`
+header for a user in the `StockTrader` or `StockViewer` role; without one, *Portfolio* answers `401`:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
 ```
