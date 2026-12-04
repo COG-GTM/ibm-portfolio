@@ -98,7 +98,9 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   ```
   
   *Portfolio* gets prices from the *stock-quote* microservice at `http://stock-quote-service:9080/stock-quote` (set in
-  *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too.  Without it,
+  *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too.  Its
+[chart values](https://github.com/IBMStockTrader/stock-quote/blob/master/manifests/stock-quote-values.yaml) also read
+`REDIS_URL` from a `redis` secret (key `url`), so create that secret before deploying it.  Without it,
   portfolio prices and totals are stale or wrong, and new trades get commissions computed on a zero trade value.
 
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
