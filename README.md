@@ -63,24 +63,23 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
  This project requires five secrets in the `stock-trader` namespace: `jwt`, `db2`, `mq`, `watson` and `kafka`
  (*manifests/portfolio-values.yaml* reads them; the pod can't start without the first four, and the *Portfolio* app
  fails to start with `SRCFG02001: Failed to Inject @ConfigProperty for key KAFKA_ADDRESS` unless `kafka` has a
- non-empty `address`).  You can get the DB2 values from inspecting your DB2 secrets.  Wrap any value containing shell
- characters (`&`, `$`, `!`, spaces) in single quotes, e.g. `--from-literal='pwd=<MQ_PASSWORD>'`.  For real credentials,
- prefer `--from-env-file=<FILE>` (one `key=value` per line) over `--from-literal`, so passwords don't show up in your
- shell history or in the process list.
+ non-empty `address`).  You can get the DB2 values from inspecting your DB2 secrets.  The `db2`, `mq` and `watson` secrets
+ hold passwords, so create them from an env file (one `key=value` per line, keys as listed in each comment) rather than
+ `--from-literal`, which puts the password in your shell history and the process list.
   ```bash
   kubectl create namespace stock-trader
 
   kubectl create secret generic jwt -n stock-trader --from-literal=audience=stock-trader --from-literal=issuer=http://stock-trader.ibm.com
   
-  kubectl create secret generic db2 -n stock-trader --from-literal=id=<DB2_USERNAME> --from-literal=pwd=<DB2_PASSWORD> --from-literal=host=<DB2_SVC_NAME> --from-literal=port=50000 --from-literal=db=<TRADER_DB_NAME>
-  
-  # Example db2:
-  kubectl create secret generic db2 -n stock-trader --from-literal=id=db2inst1 --from-literal=pwd=db2inst1 --from-literal=host=trader-ibm-db2oltp-dev --from-literal=port=50000 --from-literal=db=trader
+  # keys: id, pwd, host (DB2 service name), port (50000), db (trader DB name)
+  # e.g. id=db2inst1, host=trader-ibm-db2oltp-dev, db=trader
+  kubectl create secret generic db2 -n stock-trader --from-env-file=<DB2_ENV_FILE>
 
-  kubectl create secret generic mq -n stock-trader --from-literal=id=<MQ_USERNAME> --from-literal=pwd=<MQ_PASSWORD> --from-literal=host=<MQ_HOST> --from-literal=port=<MQ_PORT> --from-literal=channel=<MQ_CHANNEL> --from-literal=queue-manager=<MQ_QUEUE_MANAGER> --from-literal=queue=<MQ_QUEUE>
+  # keys: id, pwd, host, port, channel, queue-manager, queue
+  kubectl create secret generic mq -n stock-trader --from-env-file=<MQ_ENV_FILE>
 
-  # watson needs url and pwd; id is optional
-  kubectl create secret generic watson -n stock-trader --from-literal=url=<WATSON_URL> --from-literal=pwd=<WATSON_PASSWORD>
+  # keys: url, pwd (id is optional)
+  kubectl create secret generic watson -n stock-trader --from-env-file=<WATSON_ENV_FILE>
 
   kubectl create secret generic kafka -n stock-trader --from-literal=address=<KAFKA_BOOTSTRAP_ADDRESS>
   ```
@@ -99,8 +98,7 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   
   *Portfolio* gets prices from the *stock-quote* microservice at `http://stock-quote-service:9080/stock-quote` (set in
   *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too.  Without it,
-  positions fall back to their last stored price, positions that were never priced show `-1` as price and total, and new trades get
-  commissions computed on a zero trade value.
+  portfolio prices and totals are stale or wrong, and new trades get commissions computed on a zero trade value.
 
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
   (https://www.ibm.com/support/knowledgecenter/en/SSBS6K_2.1.0/manage_images/configuring_docker_cli.html).  Don't 
@@ -137,11 +135,9 @@ an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no mat
 `rewrite-target: /` annotation sends `/portfolio` requests to `/`, outside the app's `/portfolio` context root, so the
 Ingress route doesn't reach *Portfolio* either way.  Use the `NodePort` service instead.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
 values file names it `portfolio-service`, so get the HTTPS (9443) node port with the command below and call
-`https://<NODE_IP>:<NODE_PORT>/portfolio`.  The bundled certificate is self-signed and doesn't name the node IP, so
-clients must trust it (e.g. `curl --cacert <CERT_PEM>`).  `curl -k` skips that check and can hand your token to an
-impostor, so only use it with throwaway tokens on a test cluster.  Every endpoint needs an `Authorization: Bearer <JWT>`
-header for a user in the `StockViewer` or `StockTrader` role
-(POST, PUT and DELETE need `StockTrader`); without one, *Portfolio* answers `401`:
+`https://<NODE_IP>:<NODE_PORT>/portfolio`.  The bundled certificate is self-signed, doesn't name the node IP, and its
+private key is in this repository, so clients can't verify the service until it serves a certificate issued for your
+hosts.  Every endpoint needs an `Authorization: Bearer <JWT>` header; without a valid token, *Portfolio* answers `401`:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
 ```
