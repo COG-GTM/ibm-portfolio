@@ -106,8 +106,14 @@ docker push <ICP_CLUSTER>.icp:8500/stock-trader/portfolio:latest
 Use the *Open Liberty* helm chart to deploy the *Portfolio* microservice to ICP:
 ```bash
 helm repo add ibm-charts https://raw.githubusercontent.com/IBM/charts/master/repo/stable/
-helm install <RELEASE_NAME> ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> --namespace stock-trader
+helm install <RELEASE_NAME> ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> --namespace stock-trader \
+  --set image.repository=<ICP_CLUSTER>.icp:8500/stock-trader/portfolio --set ingress.enabled=false
 ```
+
+`image.repository` in *manifests/portfolio-values.yaml* points to the Docker Hub image (`ibmstocktrader/portfolio`), so
+the `--set image.repository=...` override is what makes the release run the image you just pushed.  The chart renders
+an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no matches for kind "Ingress" in version
+"extensions/v1beta1"`), so `--set ingress.enabled=false` is needed there; the service is still exposed as a `NodePort`.
 
 In practice this means you'll run something like:
 ```bash
@@ -116,7 +122,8 @@ docker tag portfolio:latest mycluster.icp:8500/stock-trader/portfolio:latest
 docker push mycluster.icp:8500/stock-trader/portfolio:latest
 
 helm repo add ibm-charts https://raw.githubusercontent.com/IBM/charts/master/repo/stable/
-helm install portfolio ibm-charts/ibm-websphere-liberty -f manifests/portfolio-values.yaml --namespace stock-trader
+helm install portfolio ibm-charts/ibm-websphere-liberty -f manifests/portfolio-values.yaml --namespace stock-trader \
+  --set image.repository=mycluster.icp:8500/stock-trader/portfolio --set ingress.enabled=false
 ```
 
 Note that nowadays, we tend to use the operator, in the sibling *stocktrader-operator* repository, to deploy
