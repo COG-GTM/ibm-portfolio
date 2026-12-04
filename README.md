@@ -99,7 +99,7 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   
   *Portfolio* gets prices from the *stock-quote* microservice at `http://stock-quote-service:9080/stock-quote` (set in
   *src/main/liberty/config/jvm.options*), so deploy *stock-quote* in the `stock-trader` namespace too.  Without it,
-  positions fall back to their last stored price, positions that were never priced show no price, and new trades get
+  positions fall back to their last stored price, positions that were never priced show `-1` as price and total, and new trades get
   commissions computed on a zero trade value.
 
   You'll also need to enable login to the IBM Cloud Private internal Docker registry by following [these steps]
@@ -138,8 +138,10 @@ an `extensions/v1beta1` Ingress, which Kubernetes 1.22 and later reject (`no mat
 Ingress route doesn't reach *Portfolio* either way.  Use the `NodePort` service instead.  The chart's install notes look up a service named `<RELEASE_NAME>-stock-trader`, but the
 values file names it `portfolio-service`, so get the HTTPS (9443) node port with the command below and call
 `https://<NODE_IP>:<NODE_PORT>/portfolio`.  The bundled certificate is self-signed and doesn't name the node IP, so
-clients must trust it (or use `curl -k` for a quick test).  Every endpoint needs an `Authorization: Bearer <JWT>`
-header for a user in the `StockTrader` or `StockViewer` role; without one, *Portfolio* answers `401`:
+clients must trust it (e.g. `curl --cacert <CERT_PEM>`).  `curl -k` skips that check and can hand your token to an
+impostor, so only use it with throwaway tokens on a test cluster.  Every endpoint needs an `Authorization: Bearer <JWT>`
+header for a user in the `StockViewer` or `StockTrader` role
+(POST, PUT and DELETE need `StockTrader`); without one, *Portfolio* answers `401`:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
 ```
