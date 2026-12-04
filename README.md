@@ -149,7 +149,8 @@ hosts.  Every endpoint needs an `Authorization: Bearer <JWT>` header with a toke
 `jwtSigner` key in the Liberty truststore (`defaultTrustStore`) and matching the `jwt` secret's issuer and audience; otherwise *Portfolio*
 answers `401`.  *Portfolio* only checks tokens and has no endpoint that issues them, and this chart deploys only *Portfolio*.
 The Stock Trader [trader](https://github.com/IBMStockTrader/trader) front end issues one at login (Liberty `jwtSso`,
-signed with its own `jwtSigner` key), so deploy it with the same keystore and `jwt` values to get a token.  `web.xml` allows reads for `StockViewer` or `StockTrader` and writes for `StockTrader` only, but
+signed with its own `jwtSigner` key) and stores it in the `JWT` cookie, so deploy it with the same keystore and `jwt`
+values, log in, and send that cookie's value as the `Bearer` token.  `web.xml` allows reads for `StockViewer` or `StockTrader` and writes for `StockTrader` only, but
 `server.xml` grants `StockTrader` to every authenticated user, so any valid token can write:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
