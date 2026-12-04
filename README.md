@@ -130,7 +130,8 @@ helm install <RELEASE_NAME> ibm-charts/ibm-websphere-liberty -f <VALUES_YAML> --
 ```
 
 If an older Helm 2 release still owns `portfolio-service` in `stock-trader`, Helm 3 refuses to install over it; convert
-that release with the [helm-2to3](https://github.com/helm/helm-2to3) plugin, or remove it, first.
+that release with the [helm-2to3](https://github.com/helm/helm-2to3) plugin and run `helm upgrade <OLD_RELEASE_NAME>`
+with the same arguments instead of `helm install`, or remove the old release first.
 
 `image.repository` in *manifests/portfolio-values.yaml* points to the Docker Hub image (`ibmstocktrader/portfolio`), so
 the `--set image.repository=...` override is what makes the release run the image you just pushed.  The chart's
