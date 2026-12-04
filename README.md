@@ -153,7 +153,8 @@ hosts.  Every endpoint needs an `Authorization: Bearer <JWT>` header with a toke
 answers `401`.  *Portfolio* only checks tokens and has no endpoint that issues them, and this chart deploys only *Portfolio*.
 The Stock Trader [trader](https://github.com/IBMStockTrader/trader) front end issues one at login (Liberty `jwtSso`,
 signed with its own `jwtSigner` key) and stores it in the `JWT` cookie, so deploy it with the same keystore and `jwt`
-values, log in, and send that cookie's value as the `Bearer` token.  `web.xml` allows reads for `StockViewer` or `StockTrader` and writes for `StockTrader` only, but
+values (its [chart values](https://github.com/IBMStockTrader/trader/blob/master/manifests/trader-values.yaml) enable the
+same `extensions/v1beta1` Ingress, so add `--set ingress.enabled=false` on Kubernetes 1.22+), log in, and send that cookie's value as the `Bearer` token.  `web.xml` allows reads for `StockViewer` or `StockTrader` and writes for `StockTrader` only, but
 `server.xml` grants `StockTrader` to every authenticated user, so any valid token can write:
 ```bash
 kubectl get service portfolio-service --namespace stock-trader -o jsonpath="{.spec.ports[0].nodePort}"
