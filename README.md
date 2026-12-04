@@ -86,7 +86,8 @@ could be a database-as-a-service in your preferred hyperscaler.  Endpoint and cr
   ```
 
   The DB2 database also needs the *Portfolio* tables and the stored procedures for loyalty levels and commissions.
-  Load them as the database user, in this order:
+  Load them in this order from a DB2 command line where the database is cataloged, for example as `db2inst1` inside
+  the DB2 pod (`kubectl exec -it <DB2_POD> -- su - db2inst1`) after copying both files there:
   ```bash
   db2 connect to <TRADER_DB_NAME>
   db2 -tf createTables.ddl
